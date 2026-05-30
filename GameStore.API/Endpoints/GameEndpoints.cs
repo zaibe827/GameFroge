@@ -1,132 +1,86 @@
-using GameStore.API.Data;
-using GameStore.API.Dtos;
-using GameStore.API.Models;
-using Microsoft.EntityFrameworkCore;
+using GameStore.Application.Common;
+using GameStore.Application.Dtos;
+using GameStore.Application.Interfaces;
 
 namespace GameStore.API.Endpoints;
 
 public static class GameEndpoints
 {
-    const string GetGameEndpointName = "GetGame";
+    private const string GetGameEndpointName = "GetGame";
 
-public static void MapGameEndpoints(this WebApplication app)
-{
-    var group = app.MapGroup("/games");
-
-    //GET /game
-    group.MapGet("/", async(GameStoreContext dbContext) => await  dbContext.Games
-    .Include(game => game.Genre)
-    .Select(game => new GameSummaryDto(
-        game.Id,
-        game.Name,
-        game.Genre!.Name,
-        game.Price,
-        game.ReleaseDate
-    ))
-    .AsNoTracking()
-    .ToListAsync()
-    );
-
-    //GET /game/Id
-    group.MapGet("/{id}", async (int id, GameStoreContext dbContext) =>
+    public static void MapGameEndpoints(this WebApplication app)
     {
-        var games=await dbContext.Games.FindAsync(id);
+        var group = app.MapGroup("/api/games")
+            .WithTags("Games");
 
-         var game = games is not null ? new GameDetailsDto(
-            games.Id,
-            games.Name,
-            games.GenreId,
-            games.Price,
-            games.ReleaseDate
-        ) : null;
-
-        // var game =games.FirstOrDefault(games => games.Id == id);
-
-        return game is not null ? Results.Ok(game) : Results.NotFound();
-    } ).WithName(GetGameEndpointName);
-
-    //POST /game
-    group.MapPost("/", async (CreateGameDto newGame, GameStoreContext dbContext) =>
-    {
-        // if(string.IsNullOrEmpty(newGame.Name))
-        // {
-        //     return Results.BadRequest("Name is required");
-        // }
-
-        //manually adding the data to the list
-        // GameDto game= new(
-        //     games.Count + 1,
-        //     newGame.Name,
-        //     newGame.Genre,
-        //     newGame.Price,
-        //     newGame.ReleaseDate
-        // );
-        //     games.Add(game);
-
-        //adding data to db 
-        Game game=new()
+        group.MapGet("/", async (
+            [AsParameters] GameQueryParameters query,
+            IGameService gameService,
+            CancellationToken cancellationToken) =>
         {
-            Name=newGame.Name,
-            GenreId=newGame.GenreId,
-            Price=newGame.Price,
-            ReleaseDate=newGame.ReleaseDate
-        };
-        dbContext.Games.Add(game);  //this line only asked ef core to start track that new game entity, but it is not yet added to the database
-        await dbContext.SaveChangesAsync();  //this line will execute the sql command to insert the new game into the database
+            var result = await gameService.GetGamesAsync(query, cancellationToken);
+            return Results.Ok(result);
+        })
+        .WithName("GetGames")
+        .WithSummary("Get paginated games with filtering and sorting");
 
-        GameDetailsDto gameDto = new(
-            game.Id,
-            game.Name,
-            game.GenreId,
-            game.Price,
-            game.ReleaseDate
-        );
+        group.MapGet("/{id:int}", async (
+            int id,
+            IGameService gameService,
+            CancellationToken cancellationToken) =>
+        {
+            var game = await gameService.GetGameByIdAsync(id, cancellationToken);
+            return game is not null ? Results.Ok(game) : Results.NotFound();
+        })
+        .WithName(GetGameEndpointName)
+        .WithSummary("Get game details by id");
 
-            // Newly created resource: Route name - Uniquie Identifer - payload
-            return Results.CreatedAtRoute(GetGameEndpointName, new{Id = gameDto.Id}, gameDto);
-    });
+        group.MapPost("/", async (
+            CreateGameDto dto,
+            IGameService gameService,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var game = await gameService.CreateGameAsync(dto, cancellationToken);
+                return Results.CreatedAtRoute(GetGameEndpointName, new { id = game.Id }, game);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        })
+        .RequireAuthorization("AdminOnly")
+        .WithSummary("Create a new game (Admin only)");
 
-    //PUT /game/Id
-    group.MapPut("/{id}", async (int id, UpdateGameDto updateGameDto, GameStoreContext dbContext) =>
-    {
-        var existingGame = dbContext.Games.Find(id);
-        if (existingGame is null) return Results.NotFound();
+        group.MapPut("/{id:int}", async (
+            int id,
+            UpdateGameDto dto,
+            IGameService gameService,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await gameService.UpdateGameAsync(id, dto, cancellationToken);
+                return updated ? Results.NoContent() : Results.NotFound();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        })
+        .RequireAuthorization("AdminOnly")
+        .WithSummary("Update an existing game (Admin only)");
 
-        existingGame.Name = updateGameDto.Name;
-        existingGame.GenreId = updateGameDto.GenreId;
-        existingGame.Price = updateGameDto.Price;
-        existingGame.ReleaseDate = updateGameDto.ReleaseDate;   
-
-        await dbContext.SaveChangesAsync();
-
-        return Results.NoContent();
-        
-        // var index= games.FindIndex(games => games.Id ==id);
-        // if(index == -1) return Results.NotFound();
-
-        // games[game.Id] = new GameSummaryDto(
-        //     id,
-        //     updateGameDto.Name,
-        //     updateGameDto.Genre,
-        //     updateGameDto.Price,
-        //     updateGameDto.ReleaseDate
-        // );
-        // return Results.Ok(games[index]);
-    });
-
-    //DELETE /game/Id
-    group.MapDelete("/{id}",async (int id, GameStoreContext dbContext) =>
-    {
-        var existingGame = await dbContext.Games.FindAsync(id);
-        if (existingGame is null) return Results.NotFound();
-
-        await dbContext.Games.Where(game => game.Id == id).ExecuteDeleteAsync();
-
-        // var index =games.FindIndex(games => games.Id == id);
-        // if(index == -1) return Results.NotFound();
-        // games.RemoveAt(index);
-
-        return Results.NoContent();   
-    });
-
-}}
+        group.MapDelete("/{id:int}", async (
+            int id,
+            IGameService gameService,
+            CancellationToken cancellationToken) =>
+        {
+            var deleted = await gameService.DeleteGameAsync(id, cancellationToken);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .RequireAuthorization("AdminOnly")
+        .WithSummary("Delete a game (Admin only)");
+    }
+}

@@ -1,33 +1,60 @@
-GET http://localhost:5289/games
+@GameStore.API_HostAddress = http://localhost:5289
 
-### 
-GET http://localhost:5289/games/2
-
-###
-POST http://localhost:5289/games
+### Auth
+POST {{GameStore.API_HostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
-    "name":"test-game",
-    "genreId":3,
-    "price":70,
-    "releaseDate":"1990-01-08"
+  "username": "admin",
+  "password": "Admin123!"
 }
 
-###
-PUT http://localhost:5289/games/2
+### Get games (paginated)
+GET {{GameStore.API_HostAddress}}/api/games?page=1&pageSize=10&sortBy=name&sortOrder=asc
+
+### Get games with filters
+GET {{GameStore.API_HostAddress}}/api/games?search=zelda&genreId=1&minPrice=10&maxPrice=60
+
+### Get game by id
+GET {{GameStore.API_HostAddress}}/api/games/1
+
+### Create game (Admin - requires Bearer token)
+POST {{GameStore.API_HostAddress}}/api/games
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Hollow Knight",
+  "genreId": 2,
+  "price": 14.99,
+  "releaseDate": "2017-02-24"
+}
+
+### Update game (Admin)
+PUT {{GameStore.API_HostAddress}}/api/games/1
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Updated Game",
+  "genreId": 1,
+  "price": 29.99,
+  "releaseDate": "2020-01-15"
+}
+
+### Delete game (Admin)
+DELETE {{GameStore.API_HostAddress}}/api/games/1
+Authorization: Bearer {{token}}
+
+### Get genres
+GET {{GameStore.API_HostAddress}}/api/genres
+
+### Register
+POST {{GameStore.API_HostAddress}}/api/auth/register
 Content-Type: application/json
 
 {
-    "name": "Takken3",
-    "GenreId": 3,
-    "price": 60.67,
-    "releaseDate": "2005-03-28"
+  "username": "gamer1",
+  "email": "gamer1@example.com",
+  "password": "Password123!"
 }
-
-###
-DELETE http://localhost:5289/games/3
-
-###
-GET http://localhost:5289/genres
-

@@ -1,31 +1,52 @@
+using GameStore.Application.Dtos;
+using GameStore.Application.Interfaces;
+
 namespace GameStore.API.Endpoints;
-using GameStore.API.Dtos;
-using Microsoft.EntityFrameworkCore;
-using GameStore.API.Data;
 
-public static class GenresEndpoint
+public static class GenreEndpoints
 {
-    public static void MapGenresEndpoints(this WebApplication app)
+    public static void MapGenreEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/genres");
+        var group = app.MapGroup("/api/genres")
+            .WithTags("Genres");
 
-        //GET /genres
-        group.MapGet("/", async (GameStoreContext dbContext) => await dbContext.Genres .Select(genre => new GenreDto(
-            genre.Id,
-            genre.Name
-        )).AsNoTracking().ToListAsync());
-
-         //GET /genres/Id       
-        group.MapGet("/{id}", async (int id, GameStoreContext dbContext) =>
+        group.MapGet("/", async (
+            IGenreService genreService,
+            CancellationToken cancellationToken) =>
         {
-            var genre = await dbContext.Genres.FindAsync(id);
+            var genres = await genreService.GetAllGenresAsync(cancellationToken);
+            return Results.Ok(genres);
+        })
+        .WithName("GetGenres")
+        .WithSummary("Get all genres (cached)");
 
-            var genreDto = genre is not null ? new GenreDto(
-                genre.Id,
-                genre.Name
-            ) : null;
+        group.MapGet("/{id:int}", async (
+            int id,
+            IGenreService genreService,
+            CancellationToken cancellationToken) =>
+        {
+            var genre = await genreService.GetGenreByIdAsync(id, cancellationToken);
+            return genre is not null ? Results.Ok(genre) : Results.NotFound();
+        })
+        .WithName("GetGenre")
+        .WithSummary("Get genre by id");
 
-            return genreDto is not null ? Results.Ok(genreDto) : Results.NotFound();
-        } ).WithName("GetGenre");
+        group.MapPost("/", async (
+            CreateGenreDto dto,
+            IGenreService genreService,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var genre = await genreService.CreateGenreAsync(dto, cancellationToken);
+                return Results.Created($"/api/genres/{genre.Id}", genre);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        })
+        .RequireAuthorization("AdminOnly")
+        .WithSummary("Create a new genre (Admin only)");
     }
 }
