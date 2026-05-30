@@ -1,0 +1,27 @@
+<section class="page page--narrow">
+  @if (loading()) {
+    <div class="state state--loading">
+      <div class="spinner"></div>
+    </div>
+  } @else if (error()) {
+    <div class="state card">
+      <p>{{ error() }}</p>
+      <a routerLink="/games" class="btn btn--primary">Back to games</a>
+    </div>
+  } @else if (game(); as g) {
+    <div class="detail card">
+      <span class="detail__genre">{{ g.genre }}</span>
+      <h1>{{ g.name }}</h1>
+      <div class="detail__meta">
+        <div class="detail__price">{{ formatPrice(g.price) }}</div>
+        <div class="detail__date">Released {{ formatDate(g.releaseDate) }}</div>
+      </div>
+      <div class="detail__actions">
+        <a routerLink="/games" class="btn btn--ghost">Back</a>
+        @if (auth.isAdmin()) {
+          <a [routerLink]="['/games', g.id, 'edit']" class="btn btn--primary">Edit Game</a>
+        }
+      </div>
+    </div>
+  }
+</section>

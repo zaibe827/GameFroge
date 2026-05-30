@@ -1,0 +1,106 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Browse Games</h1>
+      <p class="subtitle">Explore our catalog with search, filters, and sorting</p>
+    </div>
+    @if (isAdmin()) {
+      <a routerLink="/games/new" class="btn btn--primary">+ Add Game</a>
+    }
+  </header>
+
+  <div class="filters card">
+    <div class="filters__row">
+      <div class="field">
+        <label for="search">Search</label>
+        <input id="search" type="text" [(ngModel)]="search" placeholder="Search by name..." (keyup.enter)="applyFilters()" />
+      </div>
+      <div class="field">
+        <label for="genre">Genre</label>
+        <select id="genre" [(ngModel)]="genreId">
+          <option [ngValue]="null">All genres</option>
+          @for (genre of genres(); track genre.id) {
+            <option [ngValue]="genre.id">{{ genre.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="minPrice">Min Price</label>
+        <input id="minPrice" type="number" [(ngModel)]="minPrice" min="0" step="0.01" placeholder="0" />
+      </div>
+      <div class="field">
+        <label for="maxPrice">Max Price</label>
+        <input id="maxPrice" type="number" [(ngModel)]="maxPrice" min="0" step="0.01" placeholder="100" />
+      </div>
+    </div>
+    <div class="filters__row">
+      <div class="field">
+        <label for="sortBy">Sort By</label>
+        <select id="sortBy" [(ngModel)]="sortBy">
+          <option value="name">Name</option>
+          <option value="price">Price</option>
+          <option value="releasedate">Release Date</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sortOrder">Order</label>
+        <select id="sortOrder" [(ngModel)]="sortOrder">
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </div>
+      <div class="filters__actions">
+        <button type="button" class="btn btn--primary" (click)="applyFilters()">Apply</button>
+        <button type="button" class="btn btn--ghost" (click)="clearFilters()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="state state--loading">
+      <div class="spinner"></div>
+      <p>Loading games...</p>
+    </div>
+  } @else if (error()) {
+    <div class="state state--error card">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn btn--primary" (click)="loadGames()">Retry</button>
+    </div>
+  } @else if (games().length === 0) {
+    <div class="state card">
+      <p>No games found. Try adjusting your filters.</p>
+    </div>
+  } @else {
+    <div class="games-grid">
+      @for (game of games(); track game.id) {
+        <article class="game-card card">
+          <div class="game-card__header">
+            <span class="game-card__genre">{{ game.genre }}</span>
+            <span class="game-card__price">{{ formatPrice(game.price) }}</span>
+          </div>
+          <h2 class="game-card__title">{{ game.name }}</h2>
+          <p class="game-card__date">Released {{ formatDate(game.releaseDate) }}</p>
+          <div class="game-card__actions">
+            <a [routerLink]="['/games', game.id]" class="btn btn--ghost btn--sm">Details</a>
+            @if (isAdmin()) {
+              <a [routerLink]="['/games', game.id, 'edit']" class="btn btn--ghost btn--sm">Edit</a>
+              <button type="button" class="btn btn--danger btn--sm" (click)="deleteGame(game.id, game.name)">Delete</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+
+    @if (pagination(); as p) {
+      <div class="pagination">
+        <button type="button" class="btn btn--ghost" [disabled]="!p.hasPreviousPage" (click)="goToPage(p.page - 1)">
+          Previous
+        </button>
+        <span class="pagination__info">Page {{ p.page }} of {{ p.totalPages }} ({{ p.totalCount }} games)</span>
+        <button type="button" class="btn btn--ghost" [disabled]="!p.hasNextPage" (click)="goToPage(p.page + 1)">
+          Next
+        </button>
+      </div>
+    }
+  }
+</section>

@@ -1,0 +1,28 @@
+<nav class="navbar">
+  <div class="navbar__brand">
+    <a routerLink="/games" class="navbar__logo">GameStore</a>
+    <span class="navbar__tagline">Discover your next adventure</span>
+  </div>
+
+  <div class="navbar__links">
+    <a routerLink="/games" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Browse</a>
+    @if (auth.isAdmin()) {
+      <a routerLink="/games/new" routerLinkActive="active">Add Game</a>
+    }
+  </div>
+
+  <div class="navbar__auth">
+    @if (auth.isAuthenticated()) {
+      <div class="user-chip">
+        <span class="user-chip__name">{{ auth.user()?.username }}</span>
+        @if (auth.isAdmin()) {
+          <span class="badge badge--admin">Admin</span>
+        }
+      </div>
+      <button type="button" class="btn btn--ghost" (click)="logout()">Logout</button>
+    } @else {
+      <a routerLink="/login" class="btn btn--ghost">Login</a>
+      <a routerLink="/register" class="btn btn--primary">Sign Up</a>
+    }
+  </div>
+</nav>
